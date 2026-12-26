@@ -1,39 +1,34 @@
-from dotenv import load_dotenv
-import libopensonic
-
-from itertools import islice
-from glob import glob
 import importlib.util
+import logging
 import os
 import sys
+from glob import glob
+from itertools import islice
 
+import libopensonic
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.cron import CronTrigger
+from dotenv import load_dotenv
+
+from .logs import AnsiColorFormatter
 from .models import *
 
-load_dotenv()
+logger = logging.getLogger()
+handler = logging.StreamHandler()
+handler.setLevel(logging.INFO)
+formatter = AnsiColorFormatter('{asctime} | {levelname:<8s} | {name:<15s} | {message}', style='{')
+handler.setFormatter(formatter)
+logger.addHandler(handler)
+logger.setLevel(logging.INFO)
 
-conn = libopensonic.Connection(
-    base_url=os.getenv("NAVIDROME_URL"),
-    port=int(os.getenv("NAVIDROME_PORT", "443")),
-    api_key=os.getenv("NAVIDROME_API_KEY")
-)
+logging.getLogger('apscheduler').setLevel(logging.WARNING)
 
-user_playlists = {pl.name: pl for pl in conn.get_playlists()}
 
-context = Context(conn)
-for playlist in sorted(glob("*.py", root_dir="playlists")):
-    path = os.path.join("playlists", playlist)
-    name = os.path.splitext(playlist)[0]
-    
-    # TODO  log this
-    #print(f"Loading {path}")
-
-    spec = importlib.util.spec_from_file_location(name, path)
-    module = importlib.util.module_from_spec(spec)
-    sys.modules[name] = module
-    spec.loader.exec_module(module)
-    
+def make_playlist(module):
+    global user_playlists
     user_playlist = user_playlists.get(module.NAME)
-    
+    context = Context(conn, module)
+        
     # TODO  check if playlist exists
     if user_playlist is None:
         print(f"Created playlist {module.NAME}")
@@ -43,16 +38,74 @@ for playlist in sorted(glob("*.py", root_dir="playlists")):
         user_playlist = user_playlists.get(module.NAME)
         
         if user_playlist is None:
-            print("Failed to create playlist")
-            continue
+            context.logger.error("Failed to create playlist")
+            return
     else:
         # Clear the playlist of all the previous songs
         conn.update_playlist(lid=user_playlist.id, song_indices_to_remove=range(user_playlist.song_count))
     
     max_tracks = getattr(module, "MAX_TRACKS") or 100
-    print(max_tracks)
-    tracks = list(islice(module.generate(conn), max_tracks))
+    tracks = list(islice(module.generate(context), max_tracks))
     
-    conn.update_playlist(lid=user_playlist.id, song_ids_to_add=[track.id for track in tracks])
+    conn.update_playlist(
+        lid=user_playlist.id,
+        song_ids_to_add=[track.id for track in tracks],
+        comment=module.DESCRIPTION
+    )
+
+
+def mainloop():    
+    # list all files in playlists/
+    for playlist in sorted(glob("*.py", root_dir="playlists")):
+        path = os.path.join("playlists", playlist)
+        name = os.path.splitext(playlist)[0]
+
+        # import the playlist as a module
+        spec = importlib.util.spec_from_file_location(name, path)
+        module = importlib.util.module_from_spec(spec)
+        sys.modules[name] = module
+        spec.loader.exec_module(module)
         
-conn.cleanup()
+        # create/update the playlist
+        make_playlist(module)
+
+
+
+if __name__ == "__main__":
+    load_dotenv()
+
+    conn = libopensonic.Connection(
+        base_url=os.getenv("NAVIDROME_URL"),
+        port=int(os.getenv("NAVIDROME_PORT", "443")),
+        api_key=os.getenv("NAVIDROME_API_KEY")
+    )
+
+    user_playlists = {pl.name: pl for pl in conn.get_playlists()}
+    
+    
+    if "--once" in sys.argv:
+        logging.info("Run mainloop once")
+        mainloop()
+        conn.cleanup()
+        exit(1)
+
+    scheduler = BlockingScheduler(timezone=os.getenv("TIMEZONE"))
+    
+    trigger = CronTrigger.from_crontab(
+        os.getenv("SCHEDULE", "0 5 * * *"),
+        timezone=os.getenv("TIMEZONE")
+    )
+    
+    scheduler.add_job(
+        mainloop,
+        trigger=trigger,
+        id="mainloop",
+        replace_existing=True,
+        max_instances=1,
+        coalesce=True,
+        misfire_grace_time=60
+    )
+    
+    scheduler.start()
+            
+    conn.cleanup()
