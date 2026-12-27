@@ -1,4 +1,8 @@
+from abc import ABC, abstractmethod
+from typing import Generator, NoReturn
+
 from libopensonic import Connection
+from libopensonic.media import Child
 
 
 def _get_all(function, batch_size=500, **kwargs):
@@ -48,3 +52,16 @@ class Context:
     
     def get_songs_by(self, artist_id):
         return [song for song in self._songs.values() if song.artist_id == artist_id]
+    
+    
+class Playlist(ABC):
+    def __init__(self, name, description, condition):
+        self.name = name
+        self.description = description
+        self.condition = condition
+        
+        self.uuid = self.name.lower().replace(" ", "-")
+        
+    @abstractmethod
+    def generate(self, ctx:Context) -> Generator[Child, NoReturn]:
+        pass

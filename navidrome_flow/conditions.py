@@ -5,7 +5,7 @@ from libopensonic.media import Child
 
 class Condition(ABC):
     @abstractmethod
-    def meet_condition(self, songs:list[Child]) -> bool:
+    def is_met_by(self, songs:list[Child]) -> bool:
         return True
 
 
@@ -20,7 +20,7 @@ class TimeCondition(Condition):
         self.total += hours * (60 * 60)
         self.total += days * (60 * 60 * 24)
     
-    def meet_condition(self, songs):
+    def is_met_by(self, songs):
         total_time = 0
         for song in songs:
             total_time += song.duration
@@ -31,5 +31,5 @@ class TrackCountCondition(Condition):
     def __init__(self, count:int):
         self.count = count
         
-    def meet_condition(self, songs):
+    def is_met_by(self, songs):
         return len(songs) >= self.count

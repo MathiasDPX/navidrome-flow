@@ -3,7 +3,6 @@ import logging
 import os
 import sys
 from glob import glob
-from itertools import islice
 
 import libopensonic
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -24,30 +23,29 @@ logger.setLevel(logging.INFO)
 logging.getLogger('apscheduler').setLevel(logging.WARNING)
 
 
-def make_playlist(module, context):
+def make_playlist(playlist:Playlist, context:Context):
     global user_playlists
-    user_playlist = user_playlists.get(module.NAME)
-
-    context.logger = logging.getLogger(f"flow.{module.__name__}")
+    user_playlist = user_playlists.get(playlist.name)
+    
+    context.logger = logging.getLogger(f"flow.{playlist.uuid}")
     
     context.logger.debug("Creating playlist")
-        
-    # TODO  check if playlist exists
+    
     if user_playlist is None:
-        print(f"Created playlist {module.NAME}")
-        conn.create_playlist(name=module.NAME)
+        context.logger.debug(f"Created playlist {playlist.name}")
+        conn.create_playlist(name=playlist.name)
         
         user_playlists = {pl.name: pl for pl in conn.get_playlists()}
-        user_playlist = user_playlists.get(module.NAME)
+        user_playlist = user_playlists.get(playlist.name)
         
         if user_playlist is None:
             context.logger.error("Failed to create playlist")
             return
     
-    generator = module.generate(context)
+    generator = playlist.generate(context)
     tracks = []
     
-    while not module.CONDITION.meet_condition(tracks):
+    while not playlist.condition.is_met_by(tracks):
         try:
             tracks.append(next(generator))
         except StopIteration:
@@ -58,7 +56,7 @@ def make_playlist(module, context):
         lid=user_playlist.id,
         song_ids_to_add=[track.id for track in tracks],
         song_indices_to_remove=range(user_playlist.song_count),
-        comment=module.DESCRIPTION
+        comment=playlist.description
     )
     
     context.logger.info(f"Playlist created with {len(tracks)} tracks")
@@ -80,8 +78,13 @@ def mainloop():
         sys.modules[name] = module
         spec.loader.exec_module(module)
         
-        # create/update the playlist
-        make_playlist(module, context)
+        if hasattr(module, "playlists") is False:
+            logger.warning(f"File `{playlist}` don't declare any playlist")
+            continue
+        
+        # create/update the playlists
+        for playlist in module.playlists:
+            make_playlist(playlist, context)
 
 
 
