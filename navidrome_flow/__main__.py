@@ -24,10 +24,13 @@ logger.setLevel(logging.INFO)
 logging.getLogger('apscheduler').setLevel(logging.WARNING)
 
 
-def make_playlist(module):
+def make_playlist(module, context):
     global user_playlists
     user_playlist = user_playlists.get(module.NAME)
-    context = Context(conn, module)
+
+    context.logger = logging.getLogger(f"flow.{module.__name__}")
+    
+    context.logger.debug("Creating playlist")
         
     # TODO  check if playlist exists
     if user_playlist is None:
@@ -40,9 +43,6 @@ def make_playlist(module):
         if user_playlist is None:
             context.logger.error("Failed to create playlist")
             return
-    else:
-        # Clear the playlist of all the previous songs
-        conn.update_playlist(lid=user_playlist.id, song_indices_to_remove=range(user_playlist.song_count))
     
     max_tracks = getattr(module, "MAX_TRACKS") or 100
     tracks = list(islice(module.generate(context), max_tracks))
@@ -50,13 +50,20 @@ def make_playlist(module):
     conn.update_playlist(
         lid=user_playlist.id,
         song_ids_to_add=[track.id for track in tracks],
+        song_indices_to_remove=range(user_playlist.song_count),
         comment=module.DESCRIPTION
     )
+    
+    context.logger.info(f"Playlist created with {len(tracks)} tracks")
 
 
 def mainloop():    
     # list all files in playlists/
-    for playlist in sorted(glob("*.py", root_dir="playlists")):
+    logger.debug("Making context")
+    context = Context(conn)
+    logger.info("Creating playlists")
+    
+    for playlist in sorted(glob("*.py", root_dir="playlists")):        
         path = os.path.join("playlists", playlist)
         name = os.path.splitext(playlist)[0]
 
@@ -67,7 +74,7 @@ def mainloop():
         spec.loader.exec_module(module)
         
         # create/update the playlist
-        make_playlist(module)
+        make_playlist(module, context)
 
 
 
@@ -106,6 +113,7 @@ if __name__ == "__main__":
         misfire_grace_time=60
     )
     
+    logging.info("Starting the cron job")
     scheduler.start()
             
     conn.cleanup()

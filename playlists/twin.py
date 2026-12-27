@@ -1,20 +1,27 @@
 from random import choice, sample
+from navidrome_flow.models import Context
 
 NAME = "Twin"
 DESCRIPTION = "Why stop at one when you can get two?"
 MAX_TRACKS = 150
 
-def generate(ctx):
+CONSECUTIVE_TRACKS = 2
+
+def generate(ctx:Context):
+    last_artist_id = None
     while True:
         artist = choice(ctx.artists)
         
-        albums = [album for album in ctx.albums if album.artist_id == artist.id]
-        
-        if len(albums) < 2:
+        if artist.id == last_artist_id:
+            # was already picked last time
             continue
         
-        selected_albums = sample(albums, 2)
+        songs = ctx.get_songs_by(artist.id)
+
+        if len(songs) < CONSECUTIVE_TRACKS:
+            # not enough songs by this artist
+            continue
+
+        last_artist_id = artist.id
         
-        for album in selected_albums:
-            info = ctx.get_album(album.id)
-            yield choice(info.song)
+        yield from sample(songs, CONSECUTIVE_TRACKS)
