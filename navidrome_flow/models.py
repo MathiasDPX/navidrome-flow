@@ -1,6 +1,3 @@
-import logging
-from types import ModuleType
-
 from libopensonic import Connection
 
 

@@ -44,8 +44,15 @@ def make_playlist(module, context):
             context.logger.error("Failed to create playlist")
             return
     
-    max_tracks = getattr(module, "MAX_TRACKS") or 100
-    tracks = list(islice(module.generate(context), max_tracks))
+    generator = module.generate(context)
+    tracks = []
+    
+    while not module.CONDITION.meet_condition(tracks):
+        try:
+            tracks.append(next(generator))
+        except StopIteration:
+            context.logger.warning(f"Generator exhausted before meeting the requirement")
+            break
     
     conn.update_playlist(
         lid=user_playlist.id,

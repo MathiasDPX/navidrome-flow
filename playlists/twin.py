@@ -1,9 +1,11 @@
 from random import choice, sample
+
+from navidrome_flow.conditions import TimeCondition
 from navidrome_flow.models import Context
 
 NAME = "Twin"
 DESCRIPTION = "Why stop at one when you can get two?"
-MAX_TRACKS = 150
+CONDITION = TimeCondition(hours=24)
 
 CONSECUTIVE_TRACKS = 2
 
