@@ -22,6 +22,11 @@ logger.setLevel(logging.INFO)
 
 logging.getLogger('apscheduler').setLevel(logging.WARNING)
 
+PLAYLISTS_DIR = "playlists"
+
+
+def get_playlist_files():
+    return sorted(glob("*.py", root_dir=PLAYLISTS_DIR))
 
 def make_playlist(playlist:Playlist, context:Context):
     global user_playlists
@@ -68,8 +73,8 @@ def mainloop():
     context = Context(conn)
     logger.info("Creating playlists")
     
-    for playlist in sorted(glob("*.py", root_dir="playlists")):        
-        path = os.path.join("playlists", playlist)
+    for playlist in get_playlist_files():
+        path = os.path.join(PLAYLISTS_DIR, playlist)
         name = os.path.splitext(playlist)[0]
 
         # import the playlist as a module
@@ -91,6 +96,12 @@ def mainloop():
 if __name__ == "__main__":
     load_dotenv()
 
+    if not get_playlist_files():
+        logger.error(
+            f"No playlist found in ./{PLAYLISTS_DIR}"
+        )
+        sys.exit(1)
+
     conn = libopensonic.Connection(
         base_url=os.getenv("NAVIDROME_URL"),
         port=int(os.getenv("NAVIDROME_PORT", "443")),
@@ -104,7 +115,7 @@ if __name__ == "__main__":
         logging.info("Run mainloop once")
         mainloop()
         conn.cleanup()
-        exit(1)
+        exit(0)
 
     scheduler = BlockingScheduler(timezone=os.getenv("TIMEZONE"))
     
@@ -124,6 +135,7 @@ if __name__ == "__main__":
     )
     
     logging.info("Starting the cron job")
-    scheduler.start()
-            
-    conn.cleanup()
+    try:
+        scheduler.start()
+    finally:
+        conn.cleanup()

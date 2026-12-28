@@ -1,5 +1,5 @@
 from abc import ABC, abstractmethod
-from typing import Generator, NoReturn
+from typing import Iterator
 
 from libopensonic import Connection
 from libopensonic.media import Child
@@ -63,5 +63,5 @@ class Playlist(ABC):
         self.uuid = self.name.lower().replace(" ", "-")
         
     @abstractmethod
-    def generate(self, ctx:Context) -> Generator[Child, NoReturn]:
+    def generate(self, ctx:Context) -> Iterator[Child]:
         pass

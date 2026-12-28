@@ -1,3 +1,9 @@
+"""
+Each track is followed by another one from the same artist
+Until the playlist length reach 24 hours
+"""
+
+
 from random import choice, sample
 
 from navidrome_flow.conditions import TimeCondition
