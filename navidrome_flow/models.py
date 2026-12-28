@@ -4,6 +4,8 @@ from typing import Iterator
 from libopensonic import Connection
 from libopensonic.media import Child
 
+from .conditions import Condition
+
 
 def _get_all(function, batch_size=500, **kwargs):
     """
@@ -55,7 +57,7 @@ class Context:
     
     
 class Playlist(ABC):
-    def __init__(self, name, description, condition):
+    def __init__(self, name:str, condition:Condition, description:str=""):
         self.name = name
         self.description = description
         self.condition = condition

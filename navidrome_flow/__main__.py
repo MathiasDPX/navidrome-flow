@@ -2,6 +2,7 @@ import importlib.util
 import logging
 import os
 import sys
+from datetime import datetime
 from glob import glob
 
 import libopensonic
@@ -22,8 +23,10 @@ logger.setLevel(logging.INFO)
 
 logging.getLogger('apscheduler').setLevel(logging.WARNING)
 
+load_dotenv()
+    
 PLAYLISTS_DIR = "playlists"
-
+INCLUDE_TIMESTAMP = os.getenv("INCLUDE_TIMESTAMP", "false").lower() == "true"
 
 def get_playlist_files():
     return sorted(glob("*.py", root_dir=PLAYLISTS_DIR))
@@ -57,11 +60,20 @@ def make_playlist(playlist:Playlist, context:Context):
             context.logger.warning(f"Generator exhausted before meeting the requirement")
             break
     
+    description = playlist.description.strip()
+    
+    if INCLUDE_TIMESTAMP:
+        now = datetime.now()
+        if len(description) != 0:
+            description += "\n\n"
+            
+        description += now.strftime("Generated the %D at %R")
+    
     conn.update_playlist(
         lid=user_playlist.id,
         song_ids_to_add=[track.id for track in tracks],
         song_indices_to_remove=range(user_playlist.song_count),
-        comment=playlist.description
+        comment=description
     )
     
     context.logger.info(f"Playlist created with {len(tracks)} tracks")
@@ -94,8 +106,6 @@ def mainloop():
 
 
 if __name__ == "__main__":
-    load_dotenv()
-
     if not get_playlist_files():
         logger.error(
             f"No playlist found in ./{PLAYLISTS_DIR}"

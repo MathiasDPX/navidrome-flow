@@ -5,5 +5,4 @@ __pycache__/
 *.py[cod]
 
 # User playlists are mounted, not committed
-playlists/*
-!playlists/.gitkeep
+playlists/
