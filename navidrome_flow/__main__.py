@@ -11,9 +11,10 @@ from apscheduler.triggers.cron import CronTrigger
 from dotenv import load_dotenv
 
 from .logs import AnsiColorFormatter
+from .utils import run_with_timeout
 from .models import *
 
-logger = logging.getLogger()
+logger = logging.getLogger("flow")
 handler = logging.StreamHandler()
 handler.setLevel(logging.INFO)
 formatter = AnsiColorFormatter('{asctime} | {levelname:<8s} | {name:<15s} | {message}', style='{')
@@ -26,6 +27,7 @@ logging.getLogger('apscheduler').setLevel(logging.WARNING)
 load_dotenv()
     
 PLAYLISTS_DIR = "playlists"
+YIELD_TIMEOUT = int(os.getenv("YIELD_TIMEOUT", 2))
 INCLUDE_TIMESTAMP = os.getenv("INCLUDE_TIMESTAMP", "false").lower() == "true"
 
 def get_playlist_files():
@@ -34,8 +36,6 @@ def get_playlist_files():
 def make_playlist(playlist:Playlist, context:Context):
     global user_playlists
     user_playlist = user_playlists.get(playlist.name)
-    
-    context.logger = logging.getLogger(f"flow.{playlist.uuid}")
     
     context.logger.debug("Creating playlist")
     
@@ -49,15 +49,25 @@ def make_playlist(playlist:Playlist, context:Context):
         if user_playlist is None:
             context.logger.error("Failed to create playlist")
             return
+    try:
+        generator = run_with_timeout(playlist.generate, context, timeout=YIELD_TIMEOUT)
+    except TimeoutError:
+        context.logger.error(f"Generator took more than {YIELD_TIMEOUT} seconds to yield any song")
+        return
     
-    generator = playlist.generate(context)
     tracks = []
     
     while not playlist.condition.is_met_by(tracks):
         try:
-            tracks.append(next(generator))
+            song = run_with_timeout(next, generator, timeout=YIELD_TIMEOUT)
+            tracks.append(song)
         except StopIteration:
-            context.logger.warning(f"Generator exhausted before meeting the requirement")
+            context.logger.warning("Generator exhausted before meeting the requirement")
+            break
+        except TimeoutError:
+            context.logger.warning(f"Generator took more than {YIELD_TIMEOUT} seconds to yield a song")
+            # can't kill the thread in Python
+            # just hope it stop after some times and don't use too much cpu
             break
     
     description = playlist.description.strip()
@@ -101,7 +111,13 @@ def mainloop():
         
         # create/update the playlists
         for playlist in module.playlists:
-            make_playlist(playlist, context)
+            context.logger = logging.getLogger(f"flow.{playlist.uuid}")
+            
+            try:
+                make_playlist(playlist, context)
+            except Exception as e:
+                context.logger.error("Failed to generate playlist")
+                context.logger.exception(e)
 
 
 
@@ -122,7 +138,7 @@ if __name__ == "__main__":
     
     
     if "--once" in sys.argv:
-        logging.info("Run mainloop once")
+        logger.info("Running mainloop once")
         mainloop()
         conn.cleanup()
         exit(0)
@@ -144,7 +160,7 @@ if __name__ == "__main__":
         misfire_grace_time=60
     )
     
-    logging.info("Starting the cron job")
+    logger.info("Starting the cron job")
     try:
         scheduler.start()
     finally:
