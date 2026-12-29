@@ -45,7 +45,7 @@ def make_playlist(playlist:Playlist, context:Context):
     
     context.logger.debug("Creating playlist")
     
-    if user_playlist is None:
+    if user_playlist is None and not args.dry_run:
         context.logger.debug(f"Created playlist {playlist.name}")
         conn.create_playlist(name=playlist.name)
         
@@ -55,6 +55,8 @@ def make_playlist(playlist:Playlist, context:Context):
         if user_playlist is None:
             context.logger.error("Failed to create playlist")
             return
+    elif user_playlist is None:
+        context.logger.debug(f"Playlist {playlist.name} does not exist yet, it would be created")
     try:
         generator = run_with_timeout(playlist.generate, context, timeout=YIELD_TIMEOUT)
     except TimeoutError:
@@ -94,7 +96,7 @@ def make_playlist(playlist:Playlist, context:Context):
             comment=description
         )
     
-    context.logger.info(f"Playlist created with {len(tracks)} tracks")
+    context.logger.info(f"Playlist generated with {len(tracks)} tracks")
 
 
 def mainloop():    
