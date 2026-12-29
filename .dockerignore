@@ -7,10 +7,10 @@
 
 Dockerfile
 docker-compose.yml
-README.md
 
 examples
 
 .venv
+dist
 **/__pycache__
 *.py[cod]

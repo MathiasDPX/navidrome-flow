@@ -33,6 +33,8 @@ YIELD_TIMEOUT = int(os.getenv("YIELD_TIMEOUT", 2))
 INCLUDE_TIMESTAMP = os.getenv("INCLUDE_TIMESTAMP", "false").lower() == "true"
 
 args: argparse.Namespace
+conn: libopensonic.Connection
+user_playlists: dict[str, object]
 
 def get_playlist_files():
     return sorted(glob("*.py", root_dir=PLAYLISTS_DIR))
@@ -134,7 +136,9 @@ def mainloop():
 
 
 
-if __name__ == "__main__":
+def main():
+    global args, conn, user_playlists
+
     parser = argparse.ArgumentParser()
     
     parser.add_argument(
@@ -146,7 +150,7 @@ if __name__ == "__main__":
     parser.add_argument(
         "--once",
         action="store_true",
-        help="disable the cronjob and "
+        help="run once and exit instead of starting the cron job"
     )
     
     parser.add_argument(
@@ -178,8 +182,10 @@ if __name__ == "__main__":
     
     if args.once or args.dry_run:
         logger.info("Running mainloop once")
-        mainloop()
-        conn.cleanup()
+        try:
+            mainloop()
+        finally:
+            conn.cleanup()
         exit(0)
 
     scheduler = BlockingScheduler(timezone=os.getenv("TIMEZONE"))
@@ -204,3 +210,13 @@ if __name__ == "__main__":
         scheduler.start()
     finally:
         conn.cleanup()
+        
+        
+def dev():
+    sys.argv[1:1] = ["--once", "-v"]
+    main()
+
+
+if __name__ == "__main__":
+    main()
+
