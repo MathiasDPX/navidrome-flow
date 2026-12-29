@@ -7,7 +7,7 @@ LABEL org.opencontainers.image.title="navidrome-flow" \
       org.opencontainers.image.description="Generate Navidrome playlists from Python code" \
       org.opencontainers.image.source="https://github.com/MathiasDPX/navidrome-flow" \
       org.opencontainers.image.version="${VERSION}" \
-      org.opencontainers.image.licenses="MIT"
+      org.opencontainers.image.licenses="LicenseRef-MITNC-1.1"
 
 ENV PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
@@ -33,6 +33,9 @@ RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin app \
     && chown -R app:app /app/playlists
 
 COPY --chown=app:app navidrome_flow ./navidrome_flow
+
+# Keep the license notice with every distributed image (MITNC-1.1, Section 1)
+COPY --chown=app:app LICENSE ./LICENSE
 
 USER app
 
