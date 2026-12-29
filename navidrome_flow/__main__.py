@@ -1,3 +1,4 @@
+import argparse
 import importlib.util
 import logging
 import os
@@ -10,14 +11,14 @@ from apscheduler.schedulers.blocking import BlockingScheduler
 from apscheduler.triggers.cron import CronTrigger
 from dotenv import load_dotenv
 
-from .logs import AnsiColorFormatter
-from .utils import run_with_timeout
 from .conditions import NoCondition
+from .logs import AnsiColorFormatter
 from .models import *
+from .utils import run_with_timeout
 
 logger = logging.getLogger("flow")
 handler = logging.StreamHandler()
-handler.setLevel(logging.INFO)
+#handler.setLevel(logging.INFO)
 formatter = AnsiColorFormatter('{asctime} | {levelname:<8s} | {name:<15s} | {message}', style='{')
 handler.setFormatter(formatter)
 logger.addHandler(handler)
@@ -30,6 +31,8 @@ load_dotenv()
 PLAYLISTS_DIR = "playlists"
 YIELD_TIMEOUT = int(os.getenv("YIELD_TIMEOUT", 2))
 INCLUDE_TIMESTAMP = os.getenv("INCLUDE_TIMESTAMP", "false").lower() == "true"
+
+args: argparse.Namespace
 
 def get_playlist_files():
     return sorted(glob("*.py", root_dir=PLAYLISTS_DIR))
@@ -81,19 +84,20 @@ def make_playlist(playlist:Playlist, context:Context):
             
         description += now.strftime("Generated the %D at %R")
     
-    conn.update_playlist(
-        lid=user_playlist.id,
-        song_ids_to_add=[track.id for track in tracks],
-        song_indices_to_remove=range(user_playlist.song_count),
-        comment=description
-    )
+    if not args.dry_run:
+        conn.update_playlist(
+            lid=user_playlist.id,
+            song_ids_to_add=[track.id for track in tracks],
+            song_indices_to_remove=range(user_playlist.song_count),
+            comment=description
+        )
     
     context.logger.info(f"Playlist created with {len(tracks)} tracks")
 
 
 def mainloop():    
     # list all files in playlists/
-    logger.debug("Making context")
+    logger.debug("Fetching context")
     context = Context(conn)
     logger.info("Creating playlists")
     
@@ -119,6 +123,9 @@ def mainloop():
         for playlist in module.playlists:
             context.logger = logging.getLogger(f"flow.{playlist.uuid}")
             
+            if args.verbose:
+                context.logger.setLevel(logging.DEBUG)
+            
             try:
                 make_playlist(playlist, context)
             except Exception as e:
@@ -128,6 +135,32 @@ def mainloop():
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    
+    parser.add_argument(
+        "-v", "--verbose",
+        action="store_true",
+        help="show debug logs"
+    )
+    
+    parser.add_argument(
+        "--once",
+        action="store_true",
+        help="disable the cronjob and "
+    )
+    
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="generate playlists without pushing them to Navidrome, disable the cronjob"
+    )
+    
+    args = parser.parse_args(sys.argv[1:])
+    
+    if args.verbose:
+        logger.setLevel(logging.DEBUG)
+        logger.debug("Running in verbose mode")
+    
     if not get_playlist_files():
         logger.error(
             f"No playlist found in ./{PLAYLISTS_DIR}"
@@ -141,9 +174,9 @@ if __name__ == "__main__":
     )
 
     user_playlists = {pl.name: pl for pl in conn.get_playlists()}
+        
     
-    
-    if "--once" in sys.argv:
+    if args.once or args.dry_run:
         logger.info("Running mainloop once")
         mainloop()
         conn.cleanup()
