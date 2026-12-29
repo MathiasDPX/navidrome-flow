@@ -45,6 +45,8 @@ class TimeCondition(Condition):
     
             
 class TrackCountCondition(Condition):
+    """Stop when there's `count` songs in the playlist"""
+    
     def __init__(self, count:int):
         self.count = count
         
@@ -54,8 +56,21 @@ class TrackCountCondition(Condition):
     def __repr__(self):
         return f"tracks >= {self.count}"
     
+class NoCondition(Condition):
+    """Run until the generator stop giving tracks"""
+    
+    def __init__(self):
+        super().__init__()
+    
+    def is_met_by(self, songs):
+        return False
+    
+    def __repr__(self):
+        return "∞"
     
 class _OrCondition(Condition):
+    """Stop when one condition match"""
+    
     def __init__(self, *conditions: Condition):
         self._conditions = [
             c for cond in conditions
@@ -70,6 +85,8 @@ class _OrCondition(Condition):
     
     
 class _AndCondition(Condition):
+    """Stop when all conditions match"""
+    
     def __init__(self, *conditions: Condition):
         self._conditions = [
             c for cond in conditions
@@ -84,6 +101,8 @@ class _AndCondition(Condition):
 
 
 class _NotCondition(Condition):
+    """Stop when the condition doesn't match"""
+    
     def __init__(self, condition:Condition):
         self.condition = condition
         

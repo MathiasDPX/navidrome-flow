@@ -12,6 +12,7 @@ from dotenv import load_dotenv
 
 from .logs import AnsiColorFormatter
 from .utils import run_with_timeout
+from .conditions import NoCondition
 from .models import *
 
 logger = logging.getLogger("flow")
@@ -62,7 +63,8 @@ def make_playlist(playlist:Playlist, context:Context):
             song = run_with_timeout(next, generator, timeout=YIELD_TIMEOUT)
             tracks.append(song)
         except StopIteration:
-            context.logger.warning("Generator exhausted before meeting the requirement")
+            if not isinstance(playlist.condition, NoCondition):
+                context.logger.warning("Generator exhausted before meeting the requirement")
             break
         except TimeoutError:
             context.logger.warning(f"Generator took more than {YIELD_TIMEOUT} seconds to yield a song")
@@ -96,6 +98,10 @@ def mainloop():
     logger.info("Creating playlists")
     
     for playlist in get_playlist_files():
+        if playlist.startswith("_"):
+            logger.debug(f"Skipping {playlist}")
+            continue
+        
         path = os.path.join(PLAYLISTS_DIR, playlist)
         name = os.path.splitext(playlist)[0]
 

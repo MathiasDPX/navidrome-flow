@@ -1,10 +1,9 @@
-<img src="https://i.imgur.com/zCfrZH8.png" alt="navidrome-flow logo" title="navidrome-flow" align="right" height="60px" />
+<img src="./.github/images/icon.png" alt="navidrome-flow logo" title="navidrome-flow" align="right" height="60px" />
 
 # Navidrome Flow
 
 ![Build](https://img.shields.io/github/actions/workflow/status/MathiasDPX/navidrome-flow/docker?style=flat-square)
-[![Docker Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2FMathiasDPX%2Fnavidrome-flow&query=downloadCountRaw&style=flat-square&logo=docker&label=pulls
-)](https://github.com/MathiasDPX/navidrome-flow/pkgs/container/navidrome-flow)
+[![Docker Pulls](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fghcr-badge.elias.eu.org%2Fapi%2FMathiasDPX%2Fnavidrome-flow&query=downloadCountRaw&style=flat-square&logo=docker&label=pulls)](https://github.com/MathiasDPX/navidrome-flow/pkgs/container/navidrome-flow)
 
 A small Docker app that generates Navidrome playlists with Python code
 
@@ -35,4 +34,4 @@ TIMEZONE="Europe/Paris"
 SCHEDULE="0 5 * * *"
 ```
 
-3. Create a `playlists/` folder and write a playlist. make it from scratch or take an example in `examples/`
+3. Create a `playlists/` folder and write a playlist. make it from scratch or take an example in [`examples/`](./examples/)
