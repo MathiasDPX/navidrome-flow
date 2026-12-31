@@ -35,7 +35,11 @@ class Context:
         self._conn = conn
         
         self.albums = _get_all(conn.get_album_list2, ltype="alphabeticalByName")
-        self.artists = [idx.artist[0] for idx in conn.get_artists().index]
+        self.artists = [
+            artist
+            for index in conn.get_artists().index
+            for artist in index.artist
+        ]
         self._songs = {}
         
         for album in self.albums:

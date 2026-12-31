@@ -89,10 +89,13 @@ def make_playlist(playlist:Playlist, context:Context):
         description += now.strftime("Generated the %D at %R")
     
     if not args.dry_run:
+        user_playlist = conn.get_playlist(user_playlist.id)
+        user_playlists[playlist.name] = user_playlist
+        
         conn.update_playlist(
             lid=user_playlist.id,
             song_ids_to_add=[track.id for track in tracks],
-            song_indices_to_remove=range(user_playlist.song_count),
+            song_indices_to_remove=range(len(user_playlist.entry or [])),
             comment=description
         )
     
