@@ -6,3 +6,5 @@ __pycache__/
 
 # User playlists are mounted, not committed
 playlists/
+
+output.txt

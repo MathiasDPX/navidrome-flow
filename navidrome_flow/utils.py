@@ -1,4 +1,5 @@
 import queue
+import sys
 import threading
 
 
@@ -26,6 +27,12 @@ def run_with_timeout(func, *args, timeout, **kwargs):
 
     raise value
 
+def safe_print(*args):
+    # sys.stdout may be a cp1252 stream on Windows. drop the characters it
+    # can't encode (like emojis) instead of raising an error
+    encoding = sys.stdout.encoding or "utf-8"
+    print(*(str(arg).encode(encoding, "ignore").decode(encoding) for arg in args))
+    
 
 if __name__ == "__main__":
     import time

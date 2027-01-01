@@ -14,7 +14,7 @@ from dotenv import load_dotenv
 from .conditions import NoCondition
 from .logs import AnsiColorFormatter
 from .models import *
-from .utils import run_with_timeout
+from .utils import run_with_timeout, safe_print
 
 logger = logging.getLogger("flow")
 handler = logging.StreamHandler()
@@ -98,6 +98,11 @@ def make_playlist(playlist:Playlist, context:Context):
             song_indices_to_remove=range(len(user_playlist.entry or [])),
             comment=description
         )
+    else:
+        safe_print(f"{playlist.name}:")
+        for track in tracks:
+            safe_print(f"- {track.title} by {track.artist}")
+        safe_print("")
     
     context.logger.info(f"Playlist generated with {len(tracks)} tracks")
 
